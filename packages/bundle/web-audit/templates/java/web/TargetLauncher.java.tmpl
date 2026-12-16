@@ -1,0 +1,72 @@
+package audit.poc;
+
+import java.net.InetSocketAddress;
+import java.net.Socket;
+
+/**
+ * Service-route launcher for candidate PLACEHOLDER-ID.
+ *
+ * Prints {@code READY <port>} on stdout after the target's own startup log shows
+ * it is listening. That line is the readiness contract the poc-writer skill waits
+ * for; a fixed sleep is not a substitute, because a slow first start turns a
+ * false readiness into a false "the target did not start" verdict.
+ *
+ * Exit codes: 0 ready, 2 not ready within the budget.
+ */
+public final class TargetLauncher {
+
+  private static final long STARTUP_BUDGET_MS = 60_000L;
+  private static final long PROBE_INTERVAL_MS = 500L;
+
+  private TargetLauncher() {}
+
+  /**
+   * @param args {@code <port>} followed by any target-specific arguments.
+   * @throws Exception when the target cannot be probed.
+   */
+  public static void main(String[] args) throws Exception {
+    if (args.length < 1) {
+      System.err.println("usage: TargetLauncher <port> [target args...]");
+      System.exit(64);
+    }
+    int port = Integer.parseInt(args[0]);
+
+    // TODO(replace): start the audited application.
+    //
+    // For a Spring Boot target, spawn the packaged fat jar. `-cp target/classes`
+    // cannot start a Boot application, because the repackaged jar keeps the
+    // dependencies under BOOT-INF/. On the same thread is preferable when the
+    // framework allows it, so this method owns the lifetime; otherwise spawn the
+    // target and probe below.
+    //
+    // ProcessBuilder builder = new ProcessBuilder(
+    //     Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+    //     "-jar", jarPath,
+    //     "--server.port=" + port);
+    // builder.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+    // builder.redirectErrorStream(true);
+    // Process target = builder.start();
+
+    long deadline = System.currentTimeMillis() + STARTUP_BUDGET_MS;
+    while (System.currentTimeMillis() < deadline) {
+      if (listening(port)) {
+        System.out.println("READY " + port);
+        System.out.flush();
+        Thread.currentThread().join();
+        return;
+      }
+      Thread.sleep(PROBE_INTERVAL_MS);
+    }
+    System.err.println("NOT_READY " + port);
+    System.exit(2);
+  }
+
+  private static boolean listening(int port) {
+    try (Socket socket = new Socket()) {
+      socket.connect(new InetSocketAddress("127.0.0.1", port), 500);
+      return true;
+    } catch (Exception notYet) {
+      return false;
+    }
+  }
+}

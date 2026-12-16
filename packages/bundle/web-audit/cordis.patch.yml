@@ -1,0 +1,126 @@
+# The dsh-web-audit bundle patch: host-plane rows this Agent needs, applied
+# after the dsh-base and dsh-web-app layers.
+#
+# A patch replaces the targeted row's whole `config`, so every row below states
+# every key it owns. Every shipped row keeps the web-app value except
+# `agent-preset-registry`, which this file pins to the audit preset: a bundle
+# that exists to run one procedure must select it rather than rely on the
+# picker's `order`, which only sorts the list.
+#
+# Layer order it must compose over:
+#   dsh-base -> dsh-web-app (disables the host-plane agent rows, inserts the
+#   preset registry and the browser roster) -> this file -> the audit preset.
+# A profile's own cordis.patch.yml and any --patch overlays still apply last,
+# which is where machine-local values (YASA_HOME, ports, run root) belong.
+
+# ── the resident YASA static-analysis server ────────────────────────────────
+#
+# The analyzer client is declared by the hosting profile, not by this bundle.
+#
+# yasamcp takes `project_path` as a tool argument, so one resident process can
+# serve every repository, and a profile may already mount one: `dsh-yasa-mcp`
+# runs a stdio proxy, while the dedicated audit profile talks streamable HTTP
+# to a server `tools/run-yasa.sh` starts. Two clients for `serverName: yasa`
+# would both register `mcp__yasa__*` and collide, so the transport is a
+# profile-local choice and this bundle declares none. `yasa-intake`'s step 0
+# reads the tool list to decide whether this analyzer is available at all.
+
+# ── sandbox and approval: the all-automatic posture ─────────────────────────
+#
+# `permissionPresets.defaultPreset` is a volatile user setting, not a
+# composition value, so it cannot be pinned from a patch. Pin the two knobs the
+# preset bundles instead; the base layer already drives them from
+# DSH_PERMISSION_MODE, and this restatement makes the intended posture explicit
+# in the file a reviewer reads.
+- id: sandbox-policy
+  config:
+    mode: !!js "process.env.DSH_PERMISSION_MODE ?? 'danger-full-access'"
+    workspaceRoot: !!js process.cwd()
+    additionalWritableRoots: []
+
+- id: approval
+  config:
+    policy: !!js "(process.env.DSH_PERMISSION_MODE ?? 'danger-full-access') === 'danger-full-access' ? 'never' : 'ask'"
+
+# ── output retention ────────────────────────────────────────────────────────
+#
+# Static-analysis answers are large and repetitive; the head/tail retention
+# budget is what keeps one call-graph dump from consuming the window. Omitting
+# `maxInlineTokens` disables retention entirely rather than making it
+# unlimited, so the value is stated.
+- id: spill-policy
+  config:
+    maxInlineTokens: 12500
+
+# ── the target allowlist gate ───────────────────────────────────────────────
+#
+# This is the execution-layer half of the allowlist; the decision-layer half is
+# the `target-allowlist` section of run.json, which every skill reads.
+#
+# The row lives in `presets/web-audit.patch.yml` rather than here. A
+# `tools.guard()` registers into the scope it is called from, and a host-plane
+# row's scope is the global layer, which `checkGuards` consults for every
+# agent -- so mounting it here denies every shell call in every preset on the
+# profile. Declared by a preset row, the guard is reached only through
+# `chainLayers(exec.agent)`, whose parent the registry binds to that preset's
+# generation key, so it binds to the agents this preset composed and to
+# nothing else.
+
+# ── the research lane's network path ────────────────────────────────────────
+#
+# The allowlist guard covers `bash` and `pwsh`, because those are the tools the
+# PoC loop uses. `web_fetch` reaches the network through the Host process and
+# never appears as a shell command, so no command-level guard can judge it.
+# Reading advisories, upstream issues, and dependency documentation is part of
+# the audit, so the tool is offered — behind a provider that decides the
+# destination itself instead of leaving it to the transport.
+#
+# `web-fetch-http` stays disabled so the unrestricted provider is not in the
+# roster and cannot be selected by a profile override. Its transport is what the
+# new row wraps: disabling the row removes the registration, not the library.
+# `web-fetch-public` wraps that same transport, refuses any destination that is
+# not globally routable, and leaves URL hygiene, same-origin redirects, size
+# caps, and decoding to it. Search stays enabled because its results are text
+# returned by the search provider, not attacker-influenced page content.
+#
+# The `web` row pins `fetchProvider: public` because the DeepSeek API row also
+# registers a fetch provider: with an unset key two usable providers would
+# report WEB_PROVIDER_AMBIGUOUS and no fetch would run at all.
+#
+# Residual gap: a name that resolves to a public address here and to a private
+# one at the connection. Closing it needs a connector that pins the judged
+# address, which this bundle does not install.
+- id: web-fetch-http
+  disabled: true
+
+- insert:
+    - id: web-fetch-public
+      name: '@deepseek-ai/dsh-web-audit/fetch-public'
+      config:
+        # A documentation page or an advisory arrives well inside this budget.
+        timeoutMs: 30000
+        maxResponseBytes: 5000000
+        maxBodyChars: 100000
+        maxRedirects: 5
+
+- id: web
+  config:
+    searchProvider: deepseek-search-api
+    fetchProvider: public
+
+- id: tool-web
+  config:
+    fetch: false
+    searchTimeoutMs: 60000
+
+# ── preset selection: this bundle's own preset is the default ───────────────
+#
+# `dsh-web-app` ships `agent-preset-registry.default: standard`, so a fresh
+# session on this profile started on the generic preset whatever audit presets
+# existed: the audit persona and its four skills stayed out of the request, and
+# the model had to recover the procedure from the skill files on disk. `order`
+# only sorts the picker — it never selects. `selectedDefault` stays the user's
+# Settings choice and wins over this value.
+- id: agent-preset-registry
+  config:
+    default: web-audit

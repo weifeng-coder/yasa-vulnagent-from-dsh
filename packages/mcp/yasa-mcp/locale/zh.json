@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "YASA-MCP 静态代码检索",
+    "description": "提供静态符号检索、callers/callees/callgraph 调用链追溯与关键字定位，并在开启时自动加载 yasa-mcp 技能。"
+  }
+}

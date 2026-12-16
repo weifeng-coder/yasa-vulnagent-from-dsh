@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Service-route attack for candidate PLACEHOLDER-ID.
+
+Sends the exploit request and its negative control, then exits 0 only when the
+exploit hits and the control misses. Both requests run in one process so the
+evidence in run.log is one contiguous block a reviewer can replay.
+
+The target must be loopback. A non-loopback host is refused by the runner and by
+the web-audit-allowlist guard; do not hard-code a host here that the run
+workspace did not allocate.
+"""
+
+from __future__ import annotations
+
+import sys
+import urllib.error
+import urllib.request
+
+VERIFIED = 0
+NOT_REPRODUCED = 3
+
+
+def post(port: int, path: str, body: str) -> tuple[int, str]:
+    """Send one POST and return its status and body.
+
+    Args:
+        port: allocated loopback port.
+        path: request path, including any query string.
+        body: request body.
+
+    Returns:
+        The status code and the decoded body.
+    """
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{port}{path}",
+        data=body.encode(),
+        headers={"Content-Type": "PLACEHOLDER-CONTENT-TYPE"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.status, response.read().decode(errors="replace")
+    except urllib.error.HTTPError as error:
+        # A non-2xx response is evidence, not a transport failure.
+        return error.code, error.read().decode(errors="replace")
+
+
+def main() -> int:
+    """Run the exploit and its control, then report the verdict."""
+    if len(sys.argv) < 2:
+        print("usage: python Attack.py <port>", file=sys.stderr)
+        return 64
+
+    port = int(sys.argv[1])
+
+    # TODO(replace): the exploit request.
+    status, body = post(port, "PLACEHOLDER-PATH", "PLACEHOLDER-PAYLOAD")
+    print("--- exploit response ---")
+    print(f"status={status}")
+    print(body)
+
+    # TODO(replace): the negative control. Same path and method, benign body.
+    control_status, control_body = post(port, "PLACEHOLDER-PATH", "benign")
+    print("--- control response ---")
+    print(f"status={control_status}")
+    print(control_body)
+
+    # TODO(replace): the real assertions. A status code alone is weak evidence;
+    # prefer attacker-controlled text echoed back, a stack trace naming the sink,
+    # or a file the target created.
+    exploit_hit = "PLACEHOLDER-EXPECTED" in body
+    control_clean = "PLACEHOLDER-EXPECTED" not in control_body
+
+    print(f"exploit_hit={exploit_hit} control_clean={control_clean}")
+
+    if exploit_hit and control_clean:
+        print("VULNERABLE PLACEHOLDER-ID")
+        return VERIFIED
+
+    print("NOT_REPRODUCED")
+    return NOT_REPRODUCED
+
+
+if __name__ == "__main__":
+    sys.exit(main())

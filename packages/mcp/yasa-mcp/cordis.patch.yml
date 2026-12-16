@@ -1,0 +1,20 @@
+# YASA-MCP static code structure, call-graph, and keyword search bundle.
+# Set YASA_HOME to override the default yasamcp installation directory.
+- insert:
+    - id: yasa-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: yasa
+        transport: stdio
+        command: !!js process.execPath
+        args:
+          - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-yasa-mcp/package.json')), 'lib', 'proxy.js')
+          - --yasa-home
+          - !!js >-
+            process.env.YASA_HOME?.trim() || '/home/feng/YASA/agent设计/yasamcp-linux-x86-64'
+        cwd: !!js process.cwd()
+        toolCallTimeoutMs: 180000
+        startupTimeoutMs: 30000
+
+    - id: yasa-mcp-skill
+      name: '@deepseek-ai/dsh-yasa-mcp'

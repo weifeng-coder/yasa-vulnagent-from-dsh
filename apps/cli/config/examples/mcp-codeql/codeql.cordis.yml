@@ -1,0 +1,16 @@
+# Opt-in overlay for CodeQL-MCP static security scanning, call tracing, and taint-path analysis.
+# Set CODEQL_HOME or CODEQL_MCP_PYTHON in the environment to override defaults.
+- insert:
+    - id: codeql-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: codeql
+        transport: stdio
+        command: !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-codeql-mcp/package.json')), 'server', 'run-codeql-mcp.sh')
+        args: []
+        cwd: !!js process.cwd()
+        toolCallTimeoutMs: 600000
+        startupTimeoutMs: 30000
+
+    - id: codeql-mcp-skill
+      name: '@deepseek-ai/dsh-codeql-mcp'

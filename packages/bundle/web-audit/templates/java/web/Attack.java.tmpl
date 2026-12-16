@@ -1,0 +1,88 @@
+package audit.poc;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+
+/**
+ * Service-route attack for candidate PLACEHOLDER-ID.
+ *
+ * Sends the exploit request and its negative control, then exits 0 only when the
+ * exploit hits and the control misses. Both requests run in one process so the
+ * evidence in run.log is one contiguous block a reviewer can replay.
+ *
+ * The target must be loopback. A non-loopback host is refused by the runner and
+ * by the web-audit-allowlist guard; do not hard-code a host here that the run
+ * workspace did not allocate.
+ */
+public final class Attack {
+
+  /** Exit code for a verified finding. */
+  private static final int VERIFIED = 0;
+  /** Exit code for a candidate that did not reproduce. */
+  private static final int NOT_REPRODUCED = 3;
+
+  private Attack() {}
+
+  /**
+   * @param args {@code <port>}.
+   * @throws Exception when a request cannot be sent.
+   */
+  public static void main(String[] args) throws Exception {
+    if (args.length < 1) {
+      System.err.println("usage: Attack <port>");
+      System.exit(64);
+    }
+    int port = Integer.parseInt(args[0]);
+    String base = "http://127.0.0.1:" + port;
+
+    HttpClient client = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(5))
+        .followRedirects(HttpClient.Redirect.NEVER)
+        .build();
+
+    // TODO(replace): the exploit request. The marker the caller greps for is the
+    // literal string VULNERABLE, so the evidence line is greppable without
+    // parsing this program's output.
+    HttpResponse<String> exploit = client.send(
+        HttpRequest.newBuilder(URI.create(base + "PLACEHOLDER-PATH"))
+            .header("Content-Type", "PLACEHOLDER-CONTENT-TYPE")
+            .timeout(Duration.ofSeconds(30))
+            .POST(HttpRequest.BodyPublishers.ofString("PLACEHOLDER-PAYLOAD"))
+            .build(),
+        HttpResponse.BodyHandlers.ofString());
+
+    System.out.println("--- exploit response ---");
+    System.out.println("status=" + exploit.statusCode());
+    System.out.println(exploit.body());
+
+    // TODO(replace): the negative control. Same path and method, benign body.
+    HttpResponse<String> control = client.send(
+        HttpRequest.newBuilder(URI.create(base + "PLACEHOLDER-PATH"))
+            .header("Content-Type", "PLACEHOLDER-CONTENT-TYPE")
+            .timeout(Duration.ofSeconds(30))
+            .POST(HttpRequest.BodyPublishers.ofString("benign"))
+            .build(),
+        HttpResponse.BodyHandlers.ofString());
+
+    System.out.println("--- control response ---");
+    System.out.println("status=" + control.statusCode());
+    System.out.println(control.body());
+
+    // TODO(replace): the real assertions. A status code alone is weak evidence;
+    // prefer attacker-controlled text echoed back, a stack trace naming the sink,
+    // or a file the target created.
+    boolean exploitHit = exploit.body() != null && exploit.body().contains("PLACEHOLDER-EXPECTED");
+    boolean controlClean = control.body() == null || !control.body().contains("PLACEHOLDER-EXPECTED");
+
+    System.out.println("exploit_hit=" + exploitHit + " control_clean=" + controlClean);
+    if (exploitHit && controlClean) {
+      System.out.println("VULNERABLE " + "PLACEHOLDER-ID");
+      System.exit(VERIFIED);
+    }
+    System.out.println("NOT_REPRODUCED");
+    System.exit(NOT_REPRODUCED);
+  }
+}

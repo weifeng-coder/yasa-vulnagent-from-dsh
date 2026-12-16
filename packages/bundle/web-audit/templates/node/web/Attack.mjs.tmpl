@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+
+/**
+ * Service-route attack for candidate PLACEHOLDER-ID.
+ *
+ * Sends the exploit request and its negative control, then exits 0 only when the
+ * exploit hits and the control misses. Both requests run in one process so the
+ * evidence in run.log is one contiguous block a reviewer can replay.
+ *
+ * The target must be loopback. A non-loopback host is refused by the runner and
+ * by the web-audit-allowlist guard; do not hard-code a host here that the run
+ * workspace did not allocate.
+ */
+
+const VERIFIED = 0
+const NOT_REPRODUCED = 3
+
+const port = Number(process.argv[2])
+if (!Number.isInteger(port) || port <= 0) {
+  console.error('usage: node Attack.mjs <port>')
+  process.exit(64)
+}
+
+const base = `http://127.0.0.1:${port}`
+
+/**
+ * Send one POST and return its status and body.
+ *
+ * @param {string} path Request path, including any query string.
+ * @param {string} body Request body.
+ * @returns {Promise<{status: number, body: string}>} The response.
+ */
+async function post(path, body) {
+  const response = await fetch(base + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'PLACEHOLDER-CONTENT-TYPE' },
+    body,
+    redirect: 'manual',
+    signal: AbortSignal.timeout(30_000),
+  })
+  return { status: response.status, body: await response.text() }
+}
+
+// TODO(replace): the exploit request.
+const exploit = await post('PLACEHOLDER-PATH', 'PLACEHOLDER-PAYLOAD')
+console.log('--- exploit response ---')
+console.log(`status=${exploit.status}`)
+console.log(exploit.body)
+
+// TODO(replace): the negative control. Same path and method, benign body.
+const control = await post('PLACEHOLDER-PATH', 'benign')
+console.log('--- control response ---')
+console.log(`status=${control.status}`)
+console.log(control.body)
+
+// TODO(replace): the real assertions. A status code alone is weak evidence;
+// prefer attacker-controlled text echoed back, a stack trace naming the sink, or
+// a file the target created.
+const exploitHit = exploit.body.includes('PLACEHOLDER-EXPECTED')
+const controlClean = !control.body.includes('PLACEHOLDER-EXPECTED')
+
+console.log(`exploit_hit=${exploitHit} control_clean=${controlClean}`)
+
+if (exploitHit && controlClean) {
+  console.log('VULNERABLE PLACEHOLDER-ID')
+  process.exit(VERIFIED)
+}
+
+console.log('NOT_REPRODUCED')
+process.exit(NOT_REPRODUCED)

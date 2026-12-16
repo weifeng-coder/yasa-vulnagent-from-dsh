@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Service-route launcher for candidate PLACEHOLDER-ID.
+ *
+ * Starts the audited application on the allocated port and prints READY <port>
+ * once that port accepts a connection. That line is the readiness contract the
+ * poc-writer skill waits for; a fixed sleep is not a substitute, because a slow
+ * first start turns a false readiness into a false "the target did not start"
+ * verdict.
+ *
+ * Exit codes: 0 ready, 2 not ready within the budget, 64 usage.
+ */
+
+const STARTUP_BUDGET_SECONDS = 60;
+const PROBE_INTERVAL_MICROSECONDS = 500000;
+
+$port = (int) ($argv[1] ?? 0);
+if ($port <= 0) {
+    fwrite(STDERR, "usage: php TargetLauncher.php <port>\n");
+    exit(64);
+}
+
+// TODO(replace): start the audited application, as a shell command line with this
+// launcher's $port interpolated. A plain PHP target needs nothing else:
+//   $command = escapeshellarg(PHP_BINARY) . ' -S 127.0.0.1:' . $port
+//       . ' -t ' . escapeshellarg('PLACEHOLDER-DOCROOT');
+// A framework target points the document root at its own public directory.
+// A target that needs MySQL, Redis, or an MQ is out of scope for this route:
+// report blocked(env) rather than standing those up here.
+$command = 'PLACEHOLDER-TARGET-COMMAND';
+
+// stdout and stderr are inherited, so the target's own startup log lands in
+// run.log beside this launcher's READY line.
+$target = proc_open($command, [1 => STDOUT, 2 => STDERR], $pipes);
+if (!is_resource($target)) {
+    fwrite(STDERR, "FAIL cannot start the target\n");
+    exit(2);
+}
+
+$deadline = time() + STARTUP_BUDGET_SECONDS;
+while (time() < $deadline) {
+    $probe = @fsockopen('127.0.0.1', $port, $errorNumber, $errorText, 0.5);
+    if (is_resource($probe)) {
+        fclose($probe);
+        echo 'READY ', $port, PHP_EOL;
+        flush();
+
+        // Own the target's lifetime: the runner stops this launcher, and the
+        // target must not outlive it.
+        while (proc_get_status($target)['running']) {
+            sleep(1);
+        }
+        exit(0);
+    }
+    usleep(PROBE_INTERVAL_MICROSECONDS);
+}
+
+fwrite(STDERR, "NOT_READY $port\n");
+proc_terminate($target);
+exit(2);

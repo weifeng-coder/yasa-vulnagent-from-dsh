@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "CodeQL-MCP C/C++ code audit",
+    "description": "CodeQL database build, security scanning, callers/callees, and taint-path analysis for C/C++ and multi-language repositories."
+  }
+}

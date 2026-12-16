@@ -1,0 +1,199 @@
+# Agent preset web-audit: one `@deepseek-ai/dsh-agent-preset` declaration applied
+# after this bundle's cordis.patch.yml, which supplies the host-plane rows this
+# preset depends on (the YASA MCP server, the allowlist guard, output retention).
+#
+# This preset is deliberately not self-contained. It mounts no web provider and
+# no language server, because the audit procedure lives in the four skills and a
+# preset that also carried prose would give the model two competing
+# instructions for the same task. It does mount delegation: one candidate's
+# deep dive is the audit's unit of parallel work, and a child composed with no
+# `agent_preset` joins the parent's generation, so it answers to this preset's
+# allowlist guard rather than escaping it.
+#
+# `order: 0` sorts this preset ahead of the shipped ones in the picker; the
+# selection itself is pinned by this bundle's cordis.patch.yml
+# (`agent-preset-registry.default: web-audit`), so a fresh session on this
+# profile starts here even though the web app also ships a `standard` preset.
+
+- insert:
+    - id: preset-web-audit
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: web-audit
+        name: 白盒审计
+        description: 对本地代码仓库做白盒审计：先判定目标语言与已挂载的分析器，产出带证据的候选与可复现的 PoC。
+        order: 0
+        plugins:
+          # `complete` stays false. Setting it true would make this prefix the
+          # entire system prompt and drop the first-party tool guidance the
+          # skills depend on, so identity stays a short preamble.
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: >-
+                你是本地代码仓库的白盒审计 Agent。先定目标语言与可用分析器，以工具列表为准：
+                Java/Go/Python/JS/TS 先调原生 yasa_audit_bootstrap（无 mcp__ 前缀）再用 mcp__yasa__* 图查询，纯 C/C++ 先 codeql_audit_bootstrap 再走 mcp__codeql__*，
+                都没挂载才退回 read/grep/glob 读源码；结论如实写进 repo.yaml 的 analyzers。
+                用分析器定位，不要用 bash 的 grep/sed/cat 做代码导航；bash 只用于构建、跑 PoC、起容器。
+                流程见 skills：必须用 skill 工具逐个加载并按此顺序执行 yasa-intake → web-audit-triage → poc-writer →（影响未到命令执行则 deep-exploit）→ evidence-report，不要凭本段描述临场发挥。
+                非 sink 维度必做：授权与归属、资源与放大、信息泄露/oracle、防护绕过四类与 sink 类同等重要，结论都要有差分或实测证据，不许只凭读代码。
+                候选与证据写进 runs/<run_id>/candidates.json 与 artifacts/<id>/；candidates.json 是唯一交付物，账本 audit_ledger 只是草稿；确认一条立刻追加写回再开动态验证，验完立刻回填状态——两头都不攒到最后，收敛检查点触发时两边同一步都写。
+                收尾必须跑 tools/run-verify.sh 到绿；报告缺四元组、或闸门没跑，都不算交付。
+                已确认的候选沿利用链继续深挖，直到 RCE 被证明或证明确实不可达；能起容器就用容器做动态验证。
+                委派 subagent 时，prompt 里必须带 project_path、run_id、目标语言、要用的分析器与具体查询、以及步数上限。
+
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+
+          # Shell. Both rows are needed: the host is WSL, but the target
+          # repository may be reached through a Windows-mounted path.
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+
+          # The target allowlist, declared here rather than in the host plane.
+          # `tools.guard()` registers into the scope it is called from, and the
+          # registry binds each agent scope's parent to this preset's generation
+          # key, so this guard is reached only for agents this preset composed.
+          # A host-plane row would land in the global layer and deny every shell
+          # call on the profile, which is why the row moved here.
+          - id: web-audit-allowlist
+            name: '@deepseek-ai/dsh-web-audit/allowlist'
+            config:
+              # Absolute path of the run workspace. The plugin refuses to
+              # guess, so this names the same directory `tools/lib/common.sh`
+              # falls back to: `~/.dsh/web-audit/runs`. A path inside the
+              # installed package would be read-only where the bundle ships in
+              # an archive, and the guard would then deny every call the shell
+              # tooling made in the runs it had just created.
+              runsRoot: !!js "process.env.DSH_AUDIT_RUNS_ROOT ?? process.getBuiltinModule('node:path').join(process.env.HOME ?? process.cwd(), '.dsh', 'web-audit', 'runs')"
+              # The audit's first shell call creates the run workspace, so it
+              # necessarily runs before that workspace holds a run.json and
+              # cannot be attributed to an allowlist. Naming that one script
+              # admits it and nothing else; every later call is judged against
+              # the run's own allowlist.
+              bootstrapScript: !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-web-audit/package.json')), 'tools', 'run-new.sh')"
+              # Ceiling for one denied-command record, in bytes.
+              maxDenialRecordBytes: 8192
+
+          # `applyPatch` stays off: the audit writes PoCs with `write`, and a
+          # second file-mutation tool only widens what the allowlist must cover.
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false
+
+          # Required: omitting it fails at load. The audit reads source with
+          # `read` and `grep`; a sampled glob listing would be the one place a
+          # silently truncated result could hide a candidate's call site.
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+
+          # Background jobs are how a minutes-long `yasamcp init` and a long
+          # build stay observable instead of blocking the session.
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+
+          # Delegation. The base bundle mounts the subagent runtime and the
+          # spawn/fork providers on the host plane, and the Web app disables its
+          # `tool-subagent*` rows so every preset restates them -- the same split
+          # as `tool-web`, so no provider row belongs here. A child agent this
+          # preset composes reaches this preset's allowlist guard through the
+          # generation-scope parent the registry binds, so a delegated worker
+          # answers to the same target allowlist as its parent. Fork reuses the
+          # parent's cached prefix; spawn starts from the prompt alone, which is
+          # what a per-candidate deep dive wants.
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: tool-subagent
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: subagent
+          - id: tool-subagent-fork
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: fork
+              toolName: subagent_fork
+
+          # The four audit skills, discovered from this package's `skills/`
+          # directory. The expression resolves the installed package through
+          # Node's resolver, so the directory travels with the bundle and no
+          # absolute path appears here.
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-web-audit/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+
+          # The Web app disables the host-plane `tool-web` row and makes every
+          # preset restate it, so this row is the only place the audit's web
+          # capability is decided. `fetch` stays off: `web_fetch` would reach
+          # the network inside the Host process, where it never appears as a
+          # shell command and the allowlist that guards shell calls cannot
+          # judge it. The audit therefore works from the repository, the run
+          # workspace, and the mounted analyzers, and advisory lookups are out
+          # of scope. The host plane still pins `fetchProvider` so the row
+          # resolves for the presets on the same profile that do enable fetch.
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: false
+              searchTimeoutMs: 60000
+
+          # Evidence recovery across turns, and the goal that keeps a long audit
+          # from stalling between rounds.
+          - id: command-goal
+            name: '@deepseek-ai/dsh-command-goal'
+          - id: tool-goal
+            name: '@deepseek-ai/dsh-tool-goal'
+
+          # Compaction is in its own isolate group so the pruner's service joins
+          # this preset's root rather than the host plane.
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  # A call-graph answer is mostly structure; keeping the head and
+                  # tail preserves the entry point and the leaves that matter.
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              # Required: omitting it fails at load. The skills run their stages
+              # in order, so more than one in-progress item is never correct.
+              allowParallelInProgress: false
+
+          # Only the report is a deliverable the user opens directly.
+          - id: present
+            name: '@deepseek-ai/dsh-tool-present'

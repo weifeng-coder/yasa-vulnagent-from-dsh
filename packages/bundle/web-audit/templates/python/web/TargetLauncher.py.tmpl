@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Service-route launcher for candidate PLACEHOLDER-ID.
+
+Starts the audited application on the allocated port and prints READY <port>
+once that port accepts a connection. That line is the readiness contract the
+poc-writer skill waits for; a fixed sleep is not a substitute, because a slow
+first start turns a false readiness into a false "the target did not start"
+verdict.
+
+Exit codes: 0 ready, 2 not ready within the budget, 64 usage.
+"""
+
+from __future__ import annotations
+
+import socket
+import subprocess
+import sys
+import time
+
+STARTUP_BUDGET_SECONDS = 60
+PROBE_INTERVAL_SECONDS = 0.5
+
+
+def listening(port: int) -> bool:
+    """Report whether the loopback port accepts a connection now.
+
+    Args:
+        port: port to probe.
+
+    Returns:
+        True when a connection succeeds.
+    """
+    with socket.socket() as probe:
+        probe.settimeout(0.5)
+        try:
+            probe.connect(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
+
+
+def main() -> int:
+    """Start the target, wait for readiness, then hold it until stopped."""
+    if len(sys.argv) < 2:
+        print("usage: python TargetLauncher.py <port>", file=sys.stderr)
+        return 64
+
+    port = int(sys.argv[1])
+
+    # TODO(replace): start the audited application, as a shell command line with
+    # this launcher's `port` interpolated. `shell=True` is what makes the value a
+    # command line rather than an executable name:
+    #
+    #   target = subprocess.Popen(
+    #       f"{sys.executable} PLACEHOLDER-ENTRY --port {port}", shell=True
+    #   )
+    #
+    # stdout and stderr stay inherited, so the target's own startup log lands in
+    # run.log beside this launcher's READY line. A target that needs MySQL,
+    # Redis, or an MQ is out of scope for this route: report blocked(env) rather
+    # than standing those up here.
+    target = subprocess.Popen("PLACEHOLDER-TARGET-COMMAND", shell=True)
+
+    deadline = time.monotonic() + STARTUP_BUDGET_SECONDS
+    while time.monotonic() < deadline:
+        if listening(port):
+            print(f"READY {port}", flush=True)
+
+            # Own the target's lifetime: the runner stops this launcher, and the
+            # target must not outlive it.
+            return target.wait()
+
+        if target.poll() is not None:
+            print(f"NOT_READY {port}: target exited {target.returncode}", file=sys.stderr)
+            return 2
+
+        time.sleep(PROBE_INTERVAL_SECONDS)
+
+    print(f"NOT_READY {port}", file=sys.stderr)
+    target.terminate()
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

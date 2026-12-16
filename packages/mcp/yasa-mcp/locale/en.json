@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "YASA-MCP code search",
+    "description": "Static symbol search, callers/callees/callgraph tracing, and keyword search with automatic yasa-mcp skill loading."
+  }
+}

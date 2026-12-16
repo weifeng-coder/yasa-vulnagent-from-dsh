@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Service-route attack for candidate PLACEHOLDER-ID.
+ *
+ * Sends the exploit request and its negative control, then exits 0 only when the
+ * exploit hits and the control misses. Both requests run in one process so the
+ * evidence in run.log is one contiguous block a reviewer can replay.
+ *
+ * The target must be loopback. A non-loopback host is refused by the runner and
+ * by the web-audit-allowlist guard; do not hard-code a host here that the run
+ * workspace did not allocate.
+ */
+
+const VERIFIED = 0;
+const NOT_REPRODUCED = 3;
+
+/**
+ * Send one POST and return its status and body.
+ *
+ * @param int $port Allocated loopback port.
+ * @param string $path Request path, including any query string.
+ * @param string $contentType Request Content-Type header.
+ * @param string $body Request body.
+ * @return array{status: int, body: string} The response status and body.
+ */
+function post(int $port, string $path, string $contentType, string $body): array
+{
+    $context = stream_context_create(['http' => [
+        'method' => 'POST',
+        'header' => "Content-Type: $contentType\r\n",
+        'content' => $body,
+        'timeout' => 30,
+        // A non-2xx response is evidence, not a transport failure.
+        'ignore_errors' => true,
+    ]]);
+
+    $response = @file_get_contents("http://127.0.0.1:$port$path", false, $context);
+
+    $status = 0;
+    foreach ($http_response_header ?? [] as $header) {
+        if (preg_match('#^HTTP/\S+\s+(\d{3})#', $header, $matches) === 1) {
+            $status = (int) $matches[1];
+        }
+    }
+
+    return ['status' => $status, 'body' => $response === false ? '' : $response];
+}
+
+$port = (int) ($argv[1] ?? 0);
+if ($port <= 0) {
+    fwrite(STDERR, "usage: php Attack.php <port>\n");
+    exit(64);
+}
+
+// TODO(replace): the exploit request.
+$exploit = post($port, 'PLACEHOLDER-PATH', 'PLACEHOLDER-CONTENT-TYPE', 'PLACEHOLDER-PAYLOAD');
+echo "--- exploit response ---\nstatus={$exploit['status']}\n{$exploit['body']}\n";
+
+// TODO(replace): the negative control. Same path and method, benign body.
+$control = post($port, 'PLACEHOLDER-PATH', 'PLACEHOLDER-CONTENT-TYPE', 'benign');
+echo "--- control response ---\nstatus={$control['status']}\n{$control['body']}\n";
+
+// TODO(replace): the real assertions. A status code alone is weak evidence;
+// prefer attacker-controlled text echoed back, a stack trace naming the sink, or
+// a file the target created.
+$exploitHit = str_contains($exploit['body'], 'PLACEHOLDER-EXPECTED');
+$controlClean = !str_contains($control['body'], 'PLACEHOLDER-EXPECTED');
+
+printf("exploit_hit=%s control_clean=%s\n", var_export($exploitHit, true), var_export($controlClean, true));
+
+if ($exploitHit && $controlClean) {
+    echo 'VULNERABLE PLACEHOLDER-ID', PHP_EOL;
+    exit(VERIFIED);
+}
+
+echo 'NOT_REPRODUCED', PHP_EOL;
+exit(NOT_REPRODUCED);

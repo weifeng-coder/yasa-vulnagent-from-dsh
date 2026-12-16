@@ -1,0 +1,18 @@
+# One audited repository, admitted by tools/precheck.sh.
+#
+# Written by the yasa-intake skill. The `status` field is the run's gate: when it
+# starts with `blocked`, every downstream skill stops instead of trying the next
+# step against an unindexed repository.
+
+path: /absolute/path/to/the/repository      # no trailing slash; may contain spaces
+commit: 9f3c1ab2                            # exact `git rev-parse HEAD`; never guessed
+build: maven                                # maven | gradle
+jdk: "21"                                   # the version the target actually compiles with
+modules: single                             # single | multi; `multi` stops the run
+status: ok                                  # ok | blocked(no-entry) | blocked(busy) | unsupported(multi-module)
+yasa:
+  version: 1.2.0
+  build: 20260924
+  commit: f5965e6
+  sha256: 7facf98d6479dd9204a289536ce49fb79698e278054ef510c4a3b26ace73897b
+  index_seconds: 0                          # measured, not estimated

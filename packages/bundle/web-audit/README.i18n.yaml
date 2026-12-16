@@ -1,0 +1,82 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/bundle/web-audit/README.md
+/:
+  en: 58d8324404d49890
+  zh: a8d4e1ae6d0b3b02
+/deepseek-ai-dsh-web-audit:
+  en: efd11ac751cd656b
+  zh: 16abea4eca82bfe5
+/deepseek-ai-dsh-web-audit/summary:
+  en: 14334096f874dbb9
+  zh: 001a052e376281e8
+/deepseek-ai-dsh-web-audit/table-of-contents:
+  en: 994c9d3322e63b2a
+  zh: e7a81337ccadf16b
+/deepseek-ai-dsh-web-audit/what-it-composes:
+  en: 3a03d44e11740d34
+  zh: 47e1cc39849465bb
+/deepseek-ai-dsh-web-audit/prerequisites:
+  en: 2dad3b9ca45e6b71
+  zh: 943a7c3453e13309
+/deepseek-ai-dsh-web-audit/install:
+  en: 8611515e5d306496
+  zh: 7e4759e7fc6e4513
+/deepseek-ai-dsh-web-audit/use:
+  en: 9b76d6b714df27c9
+  zh: fbb73274f5b87fff
+/deepseek-ai-dsh-web-audit/the-boundary:
+  en: a170f217766ff172
+  zh: 27f0e42ab4abc77b
+/deepseek-ai-dsh-web-audit/the-boundary/the-network-path-a-command-guard-cannot-see:
+  en: 8f7ed228f746ad82
+  zh: ebf1cd31125c6e44
+/deepseek-ai-dsh-web-audit/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-web-audit/model-experience/audit-agent-system-prompt:
+  en: 16b77354be92bc99
+  zh: e953fc5db671319a
+/deepseek-ai-dsh-web-audit/model-experience/audit-agent-system-prompt/what-the-model-sees:
+  en: 1b5cd61f0daaea13
+  zh: f1b14559c0d01d2e
+/deepseek-ai-dsh-web-audit/model-experience/audit-agent-system-prompt/what-the-model-sees/audit-agent-identity-prefix:
+  en: 09c0ef72a619002c
+  zh: 37480ab0edc166c2
+/deepseek-ai-dsh-web-audit/model-experience/audit-agent-system-prompt/token-effect:
+  en: a7e4c1d08d3189fb
+  zh: 3800b4eb90f6039a
+/deepseek-ai-dsh-web-audit/model-experience/audit-agent-system-prompt/kv-cache-effect:
+  en: 6ee0c5bf613ab05d
+  zh: 9fb33ac65357f62e
+/deepseek-ai-dsh-web-audit/model-experience/audit-skills:
+  en: 629d01c786abb84d
+  zh: ae46e1ffaaa61d12
+/deepseek-ai-dsh-web-audit/model-experience/audit-skills/what-the-model-sees:
+  en: 9e61bc113670f176
+  zh: fe70c74cd39f43f9
+/deepseek-ai-dsh-web-audit/model-experience/audit-skills/token-effect:
+  en: 4babddfd02e1f8ea
+  zh: bdce7e40032c7268
+/deepseek-ai-dsh-web-audit/model-experience/audit-skills/kv-cache-effect:
+  en: 88824a5be41c97d5
+  zh: 2fae1725e1a75bba
+/deepseek-ai-dsh-web-audit/model-experience/yasa-query-tools:
+  en: d80b482f6c68b57e
+  zh: 7634ca14fb6b62d6
+/deepseek-ai-dsh-web-audit/model-experience/yasa-query-tools/what-the-model-sees:
+  en: ac8836b7bfe29081
+  zh: b887c73465573a97
+/deepseek-ai-dsh-web-audit/model-experience/yasa-query-tools/token-effect:
+  en: 093d617b798eb3c7
+  zh: 130ad55baa2203d6
+/deepseek-ai-dsh-web-audit/model-experience/yasa-query-tools/kv-cache-effect:
+  en: 1d5d6fcf94633e3a
+  zh: 3f601adf90d6ad51
+/deepseek-ai-dsh-web-audit/known-limitations-and-deferred-work:
+  en: 1ea48dfd0b1c55c0
+  zh: 44d55cdb81cd1137
+/deepseek-ai-dsh-web-audit/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 7d68f82eb754ed7d
